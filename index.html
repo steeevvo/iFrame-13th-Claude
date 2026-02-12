@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iframe the 13th</title>
+    <meta name="description" content="A horror game about clicking 'Dismiss' fast enough to delay the inevitable.">
+    <meta property="og:title" content="iframe the 13th">
+    <meta property="og:description" content="A horror game about clicking 'Dismiss' fast enough to delay the inevitable.">
+    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/popups.css">
+    <link rel="stylesheet" href="css/gameover.css">
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.172.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.172.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+<body>
+    <!-- Layer 1: Three.js WebGL canvas (bottom) -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Layer 2: The growing iframe overlay -->
+    <div id="iframe-overlay"></div>
+
+    <!-- Layer 3: Popup ads container -->
+    <div id="popup-container"></div>
+
+    <!-- Layer 4: UI overlay (title, game over, etc.) -->
+    <div id="ui-overlay">
+        <div id="title-screen">
+            <div class="title-content">
+                <h1 class="title-glitch" data-text="iframe the 13th">iframe the 13th</h1>
+                <p class="title-sub">A Horror Game About Clicking "Dismiss"</p>
+                <button id="start-btn">CLICK TO START</button>
+                <p class="title-hint">Best played with sound on</p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+</body>
+</html>

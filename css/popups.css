@@ -1,0 +1,224 @@
+/* ============================================
+   Windows XP-style popup ads
+   ============================================ */
+
+.popup-ad {
+    position: absolute;
+    background: #ece9d8;
+    border: 2px solid #0054e3;
+    box-shadow:
+        2px 2px 8px rgba(0, 0, 0, 0.5),
+        inset 1px 1px 0 #fff;
+    font-family: "Tahoma", "Segoe UI", sans-serif;
+    font-size: 12px;
+    pointer-events: auto;
+    cursor: default;
+    min-width: 200px;
+    animation: popupAppear 0.15s ease-out;
+    user-select: none;
+    z-index: 20;
+}
+
+.popup-ad.dismissed {
+    animation: popupDismiss 0.2s ease-in forwards;
+    pointer-events: none;
+}
+
+@keyframes popupAppear {
+    from {
+        transform: scale(0.5);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes popupDismiss {
+    to {
+        transform: scale(0.8);
+        opacity: 0;
+    }
+}
+
+/* Title bar - classic XP blue gradient */
+.popup-titlebar {
+    background: linear-gradient(180deg, #0a246a 0%, #3a6ea5 8%, #0054e3 40%, #0054e3 88%, #3a6ea5 93%, #0a246a 100%);
+    padding: 3px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 22px;
+    cursor: default;
+}
+
+.popup-title {
+    color: #fff;
+    font-weight: bold;
+    font-size: 11px;
+    text-shadow: 1px 1px 1px rgba(0, 0, 0, 0.5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* X close button */
+.popup-x {
+    width: 21px;
+    height: 21px;
+    background: linear-gradient(180deg, #f4b482 0%, #e5735c 50%, #c22b0f 100%);
+    border: 1px solid #3c1900;
+    border-radius: 3px;
+    color: #fff;
+    font-size: 14px;
+    font-weight: bold;
+    line-height: 18px;
+    text-align: center;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.popup-x:hover {
+    background: linear-gradient(180deg, #ffc8a8 0%, #f08060 50%, #d63810 100%);
+}
+
+.popup-x:active {
+    background: linear-gradient(180deg, #c22b0f 0%, #e5735c 50%, #f4b482 100%);
+}
+
+.popup-x.broken {
+    background: #999;
+    cursor: not-allowed;
+    color: #666;
+}
+
+/* Body */
+.popup-body {
+    padding: 12px;
+    background: #fff;
+    border-top: 1px solid #d4d0c8;
+}
+
+.popup-text {
+    color: #000;
+    line-height: 1.5;
+    font-size: 12px;
+    white-space: pre-line;
+}
+
+/* Buttons area */
+.popup-buttons {
+    padding: 8px 12px;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    background: #ece9d8;
+    border-top: 1px solid #d4d0c8;
+}
+
+/* Classic XP beveled button */
+.popup-btn {
+    padding: 4px 16px;
+    font-family: "Tahoma", "Segoe UI", sans-serif;
+    font-size: 11px;
+    background: #ece9d8;
+    border: 2px outset #fff;
+    border-color: #fff #808080 #808080 #fff;
+    cursor: pointer;
+    min-width: 70px;
+    color: #000;
+}
+
+.popup-btn:hover {
+    background: #e0dcc8;
+}
+
+.popup-btn:active {
+    border-style: inset;
+    border-color: #808080 #fff #fff #808080;
+    padding: 5px 15px 3px 17px;
+}
+
+.popup-btn.broken {
+    background: #d0cdc4;
+    color: #888;
+    cursor: not-allowed;
+    border-color: #aaa #ccc #ccc #aaa;
+    font-style: italic;
+}
+
+.popup-btn.multi-click {
+    animation: multiClickPulse 0.3s ease-out;
+}
+
+@keyframes multiClickPulse {
+    0% { background: #ece9d8; }
+    50% { background: #ffee88; }
+    100% { background: #ece9d8; }
+}
+
+/* Shake animation for broken click */
+.popup-ad.shake {
+    animation: popupShake 0.3s ease-out;
+}
+
+@keyframes popupShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+
+/* ============================================
+   Iframe overlay
+   ============================================ */
+
+.iframe-box {
+    position: relative;
+    border: 2px dashed #4488ff;
+    background: rgba(0, 50, 150, 0.05);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: width 0.3s ease, height 0.3s ease;
+    animation: iframePulse 2s ease-in-out infinite;
+}
+
+@keyframes iframePulse {
+    0%, 100% { opacity: 0.8; }
+    50% { opacity: 1.0; }
+}
+
+.iframe-label {
+    position: absolute;
+    top: -18px;
+    left: 4px;
+    font-family: "Courier New", monospace;
+    font-size: 10px;
+    color: #888;
+    white-space: nowrap;
+    background: rgba(0, 0, 0, 0.5);
+    padding: 1px 4px;
+}
+
+.iframe-content {
+    text-align: center;
+}
+
+.iframe-loading {
+    font-family: "Courier New", monospace;
+    font-size: 11px;
+    color: #666;
+    animation: loadingBlink 1s step-end infinite;
+}
+
+@keyframes loadingBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+}
