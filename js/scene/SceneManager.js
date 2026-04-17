@@ -18,19 +18,22 @@ export class SceneManager {
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x050505);
 
-        // Camera: first-person seated, looking at the monitor
+        // Camera: first-person seated, zoomed in close to monitor
         this.camera = new THREE.PerspectiveCamera(
-            55,
+            45,
             window.innerWidth / window.innerHeight,
             0.1,
             100
         );
-        this.camera.position.set(0, 1.4, 1.8);
-        this.camera.lookAt(0, 1.2, 0);
+        this.camera.position.set(0, 1.15, 1.2);
+        this.camera.lookAt(0, 1.05, 0);
 
         // Store original camera position for shake effects
         this.cameraBasePos = this.camera.position.clone();
         this.cameraShake = 0;
+
+        // Monitor screen bounds in screen-space (updated each frame)
+        this.monitorScreenBounds = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
 
         // Renderer
         this.renderer = new THREE.WebGLRenderer({
@@ -120,6 +123,60 @@ export class SceneManager {
         this.cameraShake = 0.15;
     }
 
+    /**
+     * Projects the 3D monitor screen mesh corners to 2D viewport coordinates.
+     * Returns { left, top, right, bottom, width, height, centerX, centerY }
+     */
+    getMonitorScreenBounds() {
+        return this.monitorScreenBounds;
+    }
+
+    updateMonitorScreenBounds() {
+        const mesh = this.officeBuilder.screenMesh;
+        if (!mesh) return;
+
+        // Get the screen plane's geometry bounding box corners in world space
+        const geo = mesh.geometry;
+        if (!geo.boundingBox) geo.computeBoundingBox();
+        const bb = geo.boundingBox;
+
+        const corners3D = [
+            new THREE.Vector3(bb.min.x, bb.min.y, 0), // bottom-left
+            new THREE.Vector3(bb.max.x, bb.min.y, 0), // bottom-right
+            new THREE.Vector3(bb.min.x, bb.max.y, 0), // top-left
+            new THREE.Vector3(bb.max.x, bb.max.y, 0), // top-right
+        ];
+
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        for (const corner of corners3D) {
+            // Transform to world space
+            corner.applyMatrix4(mesh.matrixWorld);
+            // Project to NDC
+            corner.project(this.camera);
+            // Convert to screen pixels
+            const sx = (corner.x * 0.5 + 0.5) * w;
+            const sy = (-corner.y * 0.5 + 0.5) * h;
+            minX = Math.min(minX, sx);
+            minY = Math.min(minY, sy);
+            maxX = Math.max(maxX, sx);
+            maxY = Math.max(maxY, sy);
+        }
+
+        this.monitorScreenBounds = {
+            left: minX,
+            top: minY,
+            right: maxX,
+            bottom: maxY,
+            width: maxX - minX,
+            height: maxY - minY,
+            centerX: (minX + maxX) / 2,
+            centerY: (minY + maxY) / 2
+        };
+    }
+
     update(dt) {
         this.elapsedTime += dt;
 
@@ -136,6 +193,9 @@ export class SceneManager {
 
         // Update breakout effect
         this.breakoutEffect.update(dt);
+
+        // Update monitor screen bounds for UI positioning
+        this.updateMonitorScreenBounds();
 
         // Camera shake
         if (this.cameraShake > 0.001) {

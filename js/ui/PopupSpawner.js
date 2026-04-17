@@ -3,9 +3,10 @@ import { brokenButtonResponses, pick } from './AdDatabase.js';
 import * as events from '../events.js';
 
 export class PopupSpawner {
-    constructor(iframeTracker, phaseManager) {
+    constructor(iframeTracker, phaseManager, iframeOverlay) {
         this.iframeTracker = iframeTracker;
         this.phaseManager = phaseManager;
+        this.iframeOverlay = iframeOverlay;
         this.factory = new PopupFactory();
         this.container = document.getElementById('popup-container');
         this.activePopups = [];
@@ -33,6 +34,39 @@ export class PopupSpawner {
         this.activePopups = [];
     }
 
+    /**
+     * Get the boundary for popup spawning and edge detection.
+     * When iframe is on the monitor, this is the monitor screen area.
+     * When iframe has broken out, this expands to the full viewport.
+     */
+    getActiveBounds() {
+        if (this.iframeOverlay && this.iframeOverlay.monitorBounds && !this.iframeOverlay.brokenOut) {
+            // Use the monitor screen bounds
+            const mb = this.iframeOverlay.monitorBounds;
+            return {
+                left: mb.left,
+                top: mb.top,
+                right: mb.right || (mb.left + mb.width),
+                bottom: mb.bottom || (mb.top + mb.height),
+                centerX: mb.centerX,
+                centerY: mb.centerY,
+                width: mb.width,
+                height: mb.height
+            };
+        }
+        // Fallback: full viewport
+        return {
+            left: 0,
+            top: 0,
+            right: window.innerWidth,
+            bottom: window.innerHeight,
+            centerX: window.innerWidth / 2,
+            centerY: window.innerHeight / 2,
+            width: window.innerWidth,
+            height: window.innerHeight
+        };
+    }
+
     update(dt) {
         if (!this.active) return;
 
@@ -47,6 +81,9 @@ export class PopupSpawner {
             this.spawnTimer = 0;
         }
 
+        // Get current bounds for edge detection
+        const bounds = this.getActiveBounds();
+
         // Update all active popups (drift toward edges)
         const toRemove = [];
 
@@ -57,10 +94,10 @@ export class PopupSpawner {
             popup.element.style.left = `${popup.x}px`;
             popup.element.style.top = `${popup.y}px`;
 
-            // Check if popup reached screen edge
+            // Check if popup reached the boundary edge (monitor screen or viewport)
             const rect = popup.element.getBoundingClientRect();
-            if (rect.left <= 0 || rect.right >= window.innerWidth ||
-                rect.top <= 0 || rect.bottom >= window.innerHeight) {
+            if (rect.left <= bounds.left || rect.right >= bounds.right ||
+                rect.top <= bounds.top || rect.bottom >= bounds.bottom) {
                 toRemove.push(popup);
                 this.onPopupMissed(popup);
             }
@@ -76,19 +113,23 @@ export class PopupSpawner {
         const element = this.factory.create(phase);
         this.container.appendChild(element);
 
-        // Position near center with some randomness
-        const centerX = window.innerWidth / 2;
-        const centerY = window.innerHeight / 2;
-        const spreadX = window.innerWidth * 0.15;
-        const spreadY = window.innerHeight * 0.15;
+        // Get the active bounds (monitor screen or viewport)
+        const bounds = this.getActiveBounds();
 
-        const x = centerX - 120 + (Math.random() - 0.5) * spreadX;
-        const y = centerY - 80 + (Math.random() - 0.5) * spreadY;
+        // Position near center of active bounds with some randomness
+        const spreadX = bounds.width * 0.12;
+        const spreadY = bounds.height * 0.12;
+
+        const popupWidth = 220; // approximate popup width
+        const popupHeight = 120; // approximate popup height
+
+        const x = bounds.centerX - popupWidth / 2 + (Math.random() - 0.5) * spreadX;
+        const y = bounds.centerY - popupHeight / 2 + (Math.random() - 0.5) * spreadY;
 
         element.style.left = `${x}px`;
         element.style.top = `${y}px`;
 
-        // Drift direction: toward nearest screen edge
+        // Drift direction: toward the boundary edges
         const angle = Math.random() * Math.PI * 2;
         const speed = 0.8 + Math.random() * 0.6;
         const dx = Math.cos(angle) * speed;

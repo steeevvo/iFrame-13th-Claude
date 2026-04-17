@@ -6,10 +6,16 @@ export class IframeTracker {
         this.minSize = 0.08;
         this.maxSize = 1.0;
         this.lastEmittedSize = -1;
+
+        // Two-stage: monitor containment, then viewport containment
+        this.brokenOut = false;
+        this.thresholdFired = false; // Prevent duplicate threshold events
     }
 
     reset() {
         this.size = 0.12;
+        this.brokenOut = false;
+        this.thresholdFired = false;
         this.lastEmittedSize = -1;
         this.emitSizeChange();
     }
@@ -18,13 +24,29 @@ export class IframeTracker {
         this.size = Math.min(this.size + amount, this.maxSize);
         this.emitSizeChange();
 
-        if (this.size >= this.maxSize) {
-            events.emit('iframe:full');
+        if (this.size >= this.maxSize && !this.thresholdFired) {
+            this.thresholdFired = true;
+            if (!this.brokenOut) {
+                events.emit('iframe:monitor-full');
+            } else {
+                events.emit('iframe:full');
+            }
         }
     }
 
     shrink(amount) {
         this.size = Math.max(this.size - amount, this.minSize);
+        this.emitSizeChange();
+    }
+
+    /**
+     * Called after breakout: reset size for the viewport phase
+     */
+    startViewportPhase() {
+        this.brokenOut = true;
+        this.thresholdFired = false; // Reset so viewport threshold can fire
+        this.size = 0.15; // Start small-ish again relative to viewport
+        this.lastEmittedSize = -1;
         this.emitSizeChange();
     }
 

@@ -9,6 +9,7 @@ export class BreakoutEffect {
         this.elapsed = 0;
         this.objects = [];
         this.duration = 3.0;
+
     }
 
     start() {
@@ -176,8 +177,9 @@ export class BreakoutEffect {
         // Camera shake intensifies
         events.emit('camera:shake', 0.02 + ease * 0.15);
 
-        // Notify when breakout animation is complete
+        // Notify exactly once when breakout animation is complete
         if (this.elapsed >= this.duration && this.active) {
+            this.active = false;
             events.emit('breakout:complete');
         }
     }

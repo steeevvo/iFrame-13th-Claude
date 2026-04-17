@@ -8,6 +8,13 @@ export class IframeOverlay {
         this.targetSize = 0;
         this.visible = false;
 
+        // Monitor screen bounds (set externally by GameStateManager)
+        this.monitorBounds = null;
+
+        // Has the iframe broken out of the monitor?
+        this.brokenOut = false;
+        this.breakoutProgress = 0; // 0 = fully constrained, 1 = fully free
+
         this.create();
 
         events.on('iframe:size-changed', (size) => {
@@ -24,8 +31,14 @@ export class IframeOverlay {
                 <div class="iframe-loading">LOADING CONTENT...</div>
             </div>
         `;
+        // Use absolute positioning instead of flex centering
+        this.element.style.position = 'absolute';
         this.container.appendChild(this.element);
         this.element.style.display = 'none';
+    }
+
+    setMonitorBounds(bounds) {
+        this.monitorBounds = bounds;
     }
 
     show() {
@@ -44,13 +57,34 @@ export class IframeOverlay {
         // Smooth interpolation toward target size
         this.currentSize += (this.targetSize - this.currentSize) * 0.08;
 
-        const maxWidth = window.innerWidth * 0.9;
-        const maxHeight = window.innerHeight * 0.9;
-        const width = maxWidth * this.currentSize;
-        const height = maxHeight * this.currentSize;
+        // Determine bounds: monitor screen when contained, full viewport when broken out
+        let boundsLeft, boundsTop, boundsWidth, boundsHeight, centerX, centerY;
+
+        if (this.monitorBounds && !this.brokenOut) {
+            // Constrained to monitor screen
+            boundsLeft = this.monitorBounds.left;
+            boundsTop = this.monitorBounds.top;
+            boundsWidth = this.monitorBounds.width;
+            boundsHeight = this.monitorBounds.height;
+            centerX = this.monitorBounds.centerX;
+            centerY = this.monitorBounds.centerY;
+        } else {
+            // Full viewport
+            boundsLeft = 0;
+            boundsTop = 0;
+            boundsWidth = window.innerWidth;
+            boundsHeight = window.innerHeight;
+            centerX = window.innerWidth / 2;
+            centerY = window.innerHeight / 2;
+        }
+
+        const width = boundsWidth * this.currentSize * 0.9;
+        const height = boundsHeight * this.currentSize * 0.9;
 
         this.element.style.width = `${width}px`;
         this.element.style.height = `${height}px`;
+        this.element.style.left = `${centerX - width / 2}px`;
+        this.element.style.top = `${centerY - height / 2}px`;
 
         // Color shift based on size: blue border -> orange -> red
         const hue = 220 - this.currentSize * 220; // 220 (blue) -> 0 (red)
@@ -72,18 +106,54 @@ export class IframeOverlay {
 
         // Update label text as things get worse
         const label = this.element.querySelector('.iframe-label');
-        if (this.currentSize > 0.7) {
-            label.textContent = '<iframe src="YOU-CANNOT-ESCAPE.com">';
-        } else if (this.currentSize > 0.5) {
-            label.textContent = '<iframe src="ad-network.com/AGGRESSIVE-MODE">';
-        } else if (this.currentSize > 0.3) {
-            label.textContent = '<iframe src="ad-network.com/popup-engine" loading="UNSTOPPABLE">';
+        if (this.brokenOut) {
+            // Act 2: in the real world
+            if (this.currentSize > 0.8) {
+                label.textContent = '<iframe src="CONSUME-EVERYTHING.exe" sandbox="OBLITERATED">';
+            } else if (this.currentSize > 0.5) {
+                label.textContent = '<iframe src="YOUR-DESKTOP.exe" sandbox="NONE">';
+            } else {
+                label.textContent = '<iframe src="REALITY.exe" sandbox="NONE">';
+            }
+        } else {
+            // Act 1: on the monitor
+            if (this.currentSize > 0.7) {
+                label.textContent = '<iframe src="YOU-CANNOT-ESCAPE.com">';
+            } else if (this.currentSize > 0.5) {
+                label.textContent = '<iframe src="ad-network.com/AGGRESSIVE-MODE">';
+            } else if (this.currentSize > 0.3) {
+                label.textContent = '<iframe src="ad-network.com/popup-engine" loading="UNSTOPPABLE">';
+            }
         }
+    }
+
+    /**
+     * Returns the current bounding rect of the iframe element
+     * Used by PopupSpawner to know spawn/edge boundaries
+     */
+    getBounds() {
+        if (!this.visible || !this.element) {
+            return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight,
+                     centerX: window.innerWidth / 2, centerY: window.innerHeight / 2 };
+        }
+        const rect = this.element.getBoundingClientRect();
+        return {
+            left: rect.left,
+            top: rect.top,
+            right: rect.right,
+            bottom: rect.bottom,
+            centerX: rect.left + rect.width / 2,
+            centerY: rect.top + rect.height / 2,
+            width: rect.width,
+            height: rect.height
+        };
     }
 
     reset() {
         this.currentSize = 0;
         this.targetSize = 0;
+        this.brokenOut = false;
+        this.breakoutProgress = 0;
         this.hide();
     }
 }

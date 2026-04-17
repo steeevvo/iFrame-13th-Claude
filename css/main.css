@@ -30,9 +30,6 @@ body {
     height: 100vh;
     z-index: 10;
     pointer-events: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
 }
 
 #popup-container {

@@ -9,8 +9,9 @@ import * as events from '../events.js';
 const STATES = {
     TITLE: 'title',
     INTRO: 'intro',
-    GAMEPLAY: 'gameplay',
-    BREAKOUT: 'breakout',
+    GAMEPLAY: 'gameplay',           // Act 1: iframe on monitor
+    BREAKOUT: 'breakout',           // Transition: 3D animation
+    GAMEPLAY_VIEWPORT: 'gameplay2', // Act 2: iframe in real world
     GAMEOVER: 'gameover'
 };
 
@@ -24,22 +25,29 @@ export class GameStateManager {
         // Game systems
         this.phaseManager = new PhaseManager();
         this.iframeTracker = new IframeTracker();
-        this.popupSpawner = new PopupSpawner(this.iframeTracker, this.phaseManager);
         this.iframeOverlay = new IframeOverlay();
+        this.popupSpawner = new PopupSpawner(this.iframeTracker, this.phaseManager, this.iframeOverlay);
         this.gameOverScreen = new GameOverScreen();
         this.audioManager = new AudioManager();
 
-        // Listen for iframe full (transition to breakout)
-        events.on('iframe:full', () => {
+        // Act 1 end: iframe fills the monitor → breakout animation
+        events.on('iframe:monitor-full', () => {
             if (this.state === STATES.GAMEPLAY) {
                 this.enterState(STATES.BREAKOUT);
             }
         });
 
-        // Listen for breakout animation complete
+        // Act 2 end: iframe fills entire viewport → game over
+        events.on('iframe:full', () => {
+            if (this.state === STATES.GAMEPLAY_VIEWPORT) {
+                this.enterState(STATES.GAMEOVER);
+            }
+        });
+
+        // Breakout animation finishes early → resume gameplay in viewport mode
         events.on('breakout:complete', () => {
             if (this.state === STATES.BREAKOUT) {
-                this.enterState(STATES.GAMEOVER);
+                this.enterState(STATES.GAMEPLAY_VIEWPORT);
             }
         });
 
@@ -79,15 +87,16 @@ export class GameStateManager {
         this.gameOverScreen.cleanup();
         this.survivalTime = 0;
 
+        // Reset breakout effect
+        this.sceneManager.breakoutEffect.cleanup();
+
         // Reset monitor
         events.emit('monitor:setState', 'off');
 
-        // Hide title screen (already hidden), go directly to intro
         this.enterState(STATES.INTRO);
     }
 
     enterState(newState) {
-        // Exit current state
         this.exitState(this.state);
 
         this.state = newState;
@@ -95,7 +104,6 @@ export class GameStateManager {
 
         events.emit('state:changed', newState);
 
-        // Enter new state
         switch (newState) {
             case STATES.TITLE:
                 this.enterTitle();
@@ -109,6 +117,9 @@ export class GameStateManager {
             case STATES.BREAKOUT:
                 this.enterBreakout();
                 break;
+            case STATES.GAMEPLAY_VIEWPORT:
+                this.enterGameplayViewport();
+                break;
             case STATES.GAMEOVER:
                 this.enterGameOver();
                 break;
@@ -118,8 +129,8 @@ export class GameStateManager {
     exitState(state) {
         switch (state) {
             case STATES.GAMEPLAY:
+            case STATES.GAMEPLAY_VIEWPORT:
                 this.popupSpawner.stop();
-                this.audioManager.stopHeartbeat();
                 document.body.classList.remove('gameplay');
                 break;
         }
@@ -153,36 +164,75 @@ export class GameStateManager {
         }, 9500);
     }
 
+    // ── Act 1: iframe lives on the monitor ──────────────────────
     enterGameplay() {
         events.emit('monitor:setState', 'gameplay');
         document.body.classList.add('gameplay');
 
-        // Reset and start game systems
         this.phaseManager.reset();
         this.iframeTracker.reset();
+
+        // Iframe is constrained to the monitor
+        this.iframeOverlay.brokenOut = false;
         this.iframeOverlay.show();
+
         this.popupSpawner.start();
         this.survivalTime = 0;
 
-        // Start heartbeat
         this.audioManager.startHeartbeat();
     }
 
+    // ── Transition: breakout animation ──────────────────────────
     enterBreakout() {
-        // Stop popups
+        // Pause popups during the brief animation
         this.popupSpawner.stop();
-        this.iframeOverlay.hide();
-        document.body.classList.remove('gameplay');
 
-        // Trigger 3D breakout
+        // Dramatic screen flash
+        const flash = document.createElement('div');
+        flash.className = 'breakout-flash';
+        document.body.appendChild(flash);
+        setTimeout(() => flash.remove(), 3500);
+
+        // Trigger 3D breakout (fangs, horns, cracks, camera shake)
         events.emit('state:breakout');
-
-        // Play breakout sound
         this.audioManager.play('breakout');
-        this.audioManager.stopHeartbeat();
+
+        // Hide the iframe overlay during the 3D animation
+        this.iframeOverlay.hide();
+
+        // Transition after breakout animation (3s animation + 0.5s buffer)
+        // Uses setTimeout as primary mechanism for reliable timing
+        this._breakoutTimeout = setTimeout(() => {
+            if (this.state === STATES.BREAKOUT) {
+                this.enterState(STATES.GAMEPLAY_VIEWPORT);
+            }
+        }, 3500);
+    }
+
+    // ── Act 2: iframe loose in the real world ───────────────────
+    enterGameplayViewport() {
+        // Clear breakout timer if animation finished early
+        if (this._breakoutTimeout) {
+            clearTimeout(this._breakoutTimeout);
+            this._breakoutTimeout = null;
+        }
+
+        document.body.classList.add('gameplay');
+
+        // Switch the iframe to viewport mode: broken out, size resets small
+        this.iframeOverlay.brokenOut = true;
+        this.iframeTracker.startViewportPhase();
+        this.iframeOverlay.show();
+
+        // Resume popups — they now spawn across the full viewport
+        this.popupSpawner.start();
+
+        // Heartbeat continues (or restart if it stopped)
+        this.audioManager.startHeartbeat();
     }
 
     enterGameOver() {
+        this.audioManager.stopHeartbeat();
         this.gameOverScreen.show(this.survivalTime);
         this.audioManager.play('gameOver');
     }
@@ -190,8 +240,17 @@ export class GameStateManager {
     update(dt) {
         this.stateTime += dt;
 
+        // Always feed monitor screen bounds to the iframe overlay
+        if (this.sceneManager) {
+            const bounds = this.sceneManager.getMonitorScreenBounds();
+            if (bounds && bounds.width > 0) {
+                this.iframeOverlay.setMonitorBounds(bounds);
+            }
+        }
+
         switch (this.state) {
             case STATES.GAMEPLAY:
+            case STATES.GAMEPLAY_VIEWPORT:
                 this.phaseManager.update(dt);
                 this.popupSpawner.update(dt);
                 this.iframeOverlay.update(dt);
@@ -203,8 +262,12 @@ export class GameStateManager {
                 );
                 break;
 
+            case STATES.BREAKOUT:
+                this.survivalTime += dt;
+                break;
+
             case STATES.INTRO:
-                // Intro is timer-based, handled in enterIntro
+                // Timer-based, handled in enterIntro
                 break;
         }
     }

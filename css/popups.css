@@ -222,3 +222,26 @@
     0%, 100% { opacity: 1; }
     50% { opacity: 0; }
 }
+
+/* ============================================
+   Breakout flash overlay
+   ============================================ */
+
+.breakout-flash {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 50;
+    pointer-events: none;
+    animation: breakoutFlash 3s ease-out forwards;
+}
+
+@keyframes breakoutFlash {
+    0% { background: rgba(255, 255, 255, 0.9); }
+    10% { background: rgba(255, 50, 0, 0.6); }
+    30% { background: rgba(255, 0, 0, 0.3); }
+    60% { background: rgba(200, 0, 0, 0.15); }
+    100% { background: rgba(0, 0, 0, 0); }
+}

@@ -1,6 +1,5 @@
 import { SceneManager } from './scene/SceneManager.js';
 import { GameStateManager } from './game/GameStateManager.js';
-import * as events from './events.js';
 
 let sceneManager;
 let gameStateManager;
@@ -26,9 +25,13 @@ function gameLoop(time) {
     const dt = Math.min((time - lastTime) / 1000, 0.1);
     lastTime = time;
 
-    gameStateManager.update(dt);
-    sceneManager.update(dt);
-    sceneManager.render();
+    try {
+        gameStateManager.update(dt);
+        sceneManager.update(dt);
+        sceneManager.render();
+    } catch (err) {
+        console.error('[GameLoop] Error:', err);
+    }
 }
 
 init();
